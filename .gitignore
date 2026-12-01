@@ -18,6 +18,8 @@ dbt.log
 
 # Python
 .venv/
+.uv-cache/
+.cache/
 venv/
 __pycache__/
 *.py[cod]

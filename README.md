@@ -14,6 +14,10 @@ cp .envrc.example .envrc
 direnv allow
 ```
 
+### Workshop
+
+`.workshop/setup.sh` installs the Python environment, Fusion and dbt packages for remote Workshop jobs. Local lint, unit tests and parsing need no warehouse credentials. To run `./bin/mdbt` remotely, supply `MODAL_TOKEN_ID` and `MODAL_TOKEN_SECRET` through the target repository's Workshop Modal secret; local `~/.modal.toml` is not copied into the sandbox. BigQuery credentials remain in the existing dbt Modal secret.
+
 ### GitHub Codespaces
 
 Before creating a codespace, add these personal Codespaces secrets and scope them to this repository:
