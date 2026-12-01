@@ -124,6 +124,7 @@ class DbtRunTest(unittest.TestCase):
         ]:
             with (
                 self.subTest(target=target),
+                patch.dict("os.environ", {"AEJ_DBT_USER": "", "AEJ_DBT_PR_NUMBER": ""}),
                 self.assertRaisesRegex(ValueError, message),
             ):
                 app.dbt_env(target)
