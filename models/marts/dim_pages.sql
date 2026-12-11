@@ -8,6 +8,11 @@ with
         select page_path
         from {{ ref("stg_posthog__events") }}
         where page_path is not null
+
+        union all
+
+        select page_path
+        from {{ ref("stg_google_search_console__url_inspections") }}
     )
 
 select distinct
