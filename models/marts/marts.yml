@@ -1325,6 +1325,152 @@ models:
         tests:
           - not_null
 
+  - name: dim_stripe_customers
+    description: |
+      One row per Stripe customer. Customers link to `dim_email_subscribers` by normalized email address; unmatched customers are retained with a null `subscriber_id`. Names, addresses, phone numbers and payment methods are deliberately not modeled.
+    config:
+      group: payments
+    columns:
+      - name: customer_id
+        data_type: string
+        description: Stable surrogate key generated from the Stripe customer identifier.
+        constraints:
+          - type: not_null
+        tests:
+          - not_null
+          - unique
+      - name: subscriber_id
+        data_type: string
+        description: Email subscriber dimension key when the customer's email address matches a known subscriber.
+        tests:
+          - relationships:
+              arguments:
+                to: ref("dim_email_subscribers")
+                field: subscriber_id
+      - name: source_customer_id
+        data_type: string
+        description: Stripe customer identifier, kept as the business key.
+        constraints:
+          - type: not_null
+        tests:
+          - not_null
+          - unique
+      - name: email_address
+        data_type: string
+        description: Lowercased and trimmed customer email address. Null when the customer has none.
+        tests:
+          - is_normalized_email_address
+      - name: currency
+        data_type: string
+        description: Lowercase ISO currency code of the customer's default currency, when set.
+      - name: is_delinquent
+        data_type: bool
+        description: Whether Stripe currently marks the customer's latest invoice payment as failed.
+        constraints:
+          - type: not_null
+        tests:
+          - not_null
+      - name: created_ts
+        data_type: timestamp
+        description: When the customer was created in Stripe.
+        constraints:
+          - type: not_null
+        tests:
+          - not_null
+
+  - name: fct_stripe_charges
+    description: |
+      One row per Stripe charge, reflecting its current state; the source reloads charges in full on every sync. Measures are in the currency's smallest unit as Stripe reports it, so sum them only within one `currency`. Card details, billing details and IP addresses are deliberately not modeled.
+    config:
+      group: payments
+    columns:
+      - name: charge_id
+        data_type: string
+        description: Stable surrogate key generated from the Stripe charge identifier.
+        constraints:
+          - type: not_null
+        tests:
+          - not_null
+          - unique
+      - name: source_charge_id
+        data_type: string
+        description: Stripe charge identifier, kept as the business key.
+        constraints:
+          - type: not_null
+        tests:
+          - not_null
+          - unique
+      - name: customer_id
+        data_type: string
+        description: Customer dimension key. Null for charges without a customer.
+        tests:
+          - relationships:
+              arguments:
+                to: ref("dim_stripe_customers")
+                field: customer_id
+      - name: currency
+        data_type: string
+        description: Lowercase ISO currency code of the charge.
+        constraints:
+          - type: not_null
+        tests:
+          - not_null
+      - name: status
+        data_type: string
+        description: Stripe charge status.
+        constraints:
+          - type: not_null
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values:
+                  - failed
+                  - pending
+                  - succeeded
+      - name: n_charges
+        data_type: int64
+        description: Count of charges, always 1 at this grain.
+        constraints:
+          - type: not_null
+        tests:
+          - not_null
+      - name: sum_amount
+        data_type: int64
+        description: Charge amount in the currency's smallest unit.
+        constraints:
+          - type: not_null
+        tests:
+          - not_null
+      - name: sum_amount_refunded
+        data_type: int64
+        description: Amount refunded in the currency's smallest unit.
+        constraints:
+          - type: not_null
+        tests:
+          - not_null
+      - name: is_refunded
+        data_type: bool
+        description: Whether the charge has been fully refunded.
+        constraints:
+          - type: not_null
+        tests:
+          - not_null
+      - name: is_disputed
+        data_type: bool
+        description: Whether the charge has been disputed.
+        constraints:
+          - type: not_null
+        tests:
+          - not_null
+      - name: created_ts
+        data_type: timestamp
+        description: When the charge was created in Stripe.
+        constraints:
+          - type: not_null
+        tests:
+          - not_null
+
 unit_tests:
   - name: fct_form_submissions_flags_first_email_across_forms_and_sources
     description: Full-history ranking credits one form per email, including unmatched subscribers, breaks timestamp ties by submission ID, and excludes missing or empty emails.

@@ -42,6 +42,9 @@ models:
       webflow:
         +access: private
         +group: web_engagement
+      stripe:
+        +access: private
+        +group: payments
     intermediate:
       +materialized: view
       email:
