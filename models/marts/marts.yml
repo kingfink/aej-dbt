@@ -827,9 +827,6 @@ models:
       - name: inspected_ts
         data_type: timestamp
         description: Actual inspection time.
-      - name: n_inspections
-        data_type: int64
-        description: Inspections in the row, always one.
       - name: n_rich_results_types
         data_type: int64
         description: Number of structured-data types detected on the page.

@@ -12,7 +12,6 @@ select
     i.user_canonical,
     i.rich_results_verdict,
     i.inspected_ts,
-    1 as n_inspections,
     coalesce(
         array_length(json_query_array(i.rich_results_items)), 0
     ) as n_rich_results_types
