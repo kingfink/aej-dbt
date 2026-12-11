@@ -13,7 +13,9 @@ select
     i.rich_results_verdict,
     i.inspected_ts,
     1 as n_inspections,
-    coalesce(array_length(json_query_array(i.rich_results_items)), 0) as n_rich_results_types
+    coalesce(
+        array_length(json_query_array(i.rich_results_items)), 0
+    ) as n_rich_results_types
 from {{ ref("stg_google_search_console__url_inspections") }} as i
 left join {{ ref("dim_pages") }} as p on i.page_path = p.page_path
 left join

@@ -802,7 +802,7 @@ models:
                 field: job_id
       - name: index_status
         data_type: string
-        description: `indexed`, `not_indexed` (explicit verdict) or `unknown` (no verdict).
+        description: "`indexed`, `not_indexed` (explicit verdict) or `unknown` (no verdict)."
       - name: index_verdict
         data_type: string
         description: Google's raw index verdict.

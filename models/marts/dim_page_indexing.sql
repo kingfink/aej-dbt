@@ -4,18 +4,22 @@ with
             page_path,
             count(*) as n_inspections,
             min(snapshot_date) as first_inspected_date,
-            min(if(index_status = "indexed", snapshot_date, null)) as first_observed_indexed_date,
-            max(if(index_status = "indexed", snapshot_date, null)) as last_observed_indexed_date
+            min(
+                if(index_status = "indexed", snapshot_date, null)
+            ) as first_observed_indexed_date,
+            max(
+                if(index_status = "indexed", snapshot_date, null)
+            ) as last_observed_indexed_date
         from {{ ref("stg_google_search_console__url_inspections") }}
         group by 1
     ),
 
     latest as (
-        select
-            i.*,
-            max(i.snapshot_date) over () as latest_snapshot_date
+        select i.*, max(i.snapshot_date) over () as latest_snapshot_date
         from {{ ref("stg_google_search_console__url_inspections") }} as i
-        qualify row_number() over (partition by i.page_path order by i.snapshot_date desc) = 1
+        qualify
+            row_number() over (partition by i.page_path order by i.snapshot_date desc)
+            = 1
     ),
 
     current_status as (
@@ -41,7 +45,9 @@ with
             l.rich_results_items,
             l.snapshot_date as last_inspected_date,
             l.inspected_ts as last_inspected_ts,
-            date_diff(l.latest_snapshot_date, l.snapshot_date, day) as n_days_since_inspection,
+            date_diff(
+                l.latest_snapshot_date, l.snapshot_date, day
+            ) as n_days_since_inspection,
             h.n_inspections,
             h.first_inspected_date,
             h.first_observed_indexed_date,
@@ -58,5 +64,6 @@ with
 select
     *,
     index_status = "not_indexed" and is_priority_page as is_active_unindexed,
-    index_status = "not_indexed" and first_observed_indexed_date is not null as is_regression
+    index_status = "not_indexed"
+    and first_observed_indexed_date is not null as is_regression
 from current_status
