@@ -48,6 +48,7 @@ from
             timestamp_seconds(cast(cast(_dlt_load_id as float64) as int64)) as loaded_ts
         from {{ source("google_search_console_url_inspection", "url_inspections") }}
     )
+where page_path is not null
 qualify
     row_number() over (
         partition by page_path, snapshot_date order by inspected_ts desc, inspection_url

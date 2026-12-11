@@ -17,6 +17,7 @@ with
     latest as (
         select i.*, max(i.snapshot_date) over () as latest_snapshot_date
         from {{ ref("stg_google_search_console__url_inspections") }} as i
+        where i.snapshot_date is not null
         qualify
             row_number() over (partition by i.page_path order by i.snapshot_date desc)
             = 1
