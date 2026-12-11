@@ -1516,7 +1516,7 @@ unit_tests:
     given:
       - input: ref("stg_google_search_console__url_inspections")
         rows:
-          - {page_path: /jobs/a/regressed/, snapshot_date: "2026-09-01", index_status: indexed}
+          - {page_path: /jobs/a/regressed/, snapshot_date: "2026-09-01", index_status: indexed, inspection_url: null, inspected_ts: null, index_verdict: null, coverage_state: null, robots_txt_state: null, indexing_state: null, page_fetch_state: null, last_crawl_ts: null, google_canonical: null, user_canonical: null, is_canonical_mismatch: null, crawled_as: null, rich_results_verdict: null, rich_results_items: null}
           - {page_path: /jobs/a/regressed/, snapshot_date: "2026-09-02", index_status: indexed}
           - {page_path: /jobs/a/regressed/, snapshot_date: "2026-09-03", index_status: not_indexed}
           - {page_path: /jobs/a/never/, snapshot_date: "2026-09-03", index_status: not_indexed}
