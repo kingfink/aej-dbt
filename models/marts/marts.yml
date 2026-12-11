@@ -1605,6 +1605,10 @@ unit_tests:
           - {page_path: "/jobs/zocdoc/staff-analytics-engineer-2/"}
           - {page_path: "/organizations/hex/"}
           - {page_path: null}
+      - input: ref("stg_google_search_console__url_inspections")
+        rows:
+          - {page_path: "/jobs/"}
+          - {page_path: "/organizations/hex/"}
     expect:
       rows:
         - {page_path: "/", page_type: home}
