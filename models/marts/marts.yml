@@ -610,79 +610,19 @@ models:
 
   - name: dim_pages
     description: |
-      One row per site page, keyed on the path normalized with the shared `normalize_page_path` macro and classified with `get_page_type`. Pages are the distinct paths of the Search Console URL export, the URL Inspection snapshots and PostHog events on the production site, so a page appears once Google has served it in results, inspected it, or a consenting visitor has loaded it, even when it has no impressions or events, and on-site behavior and search demand slice by the same page. Job and organization keys stay on the facts rather than here, so they join straight to `dim_jobs` and `dim_organizations`.
+      One row per site page, keyed on the path normalized with the shared `normalize_page_path` macro and classified with `get_page_type`. Pages are the distinct paths of the Search Console URL export, the URL Inspection snapshots and PostHog events on the production site, so a page appears once Google has served it in results, inspected it, or a consenting visitor has loaded it, even when it has no impressions or events, and on-site behavior and search demand slice by the same page. Each page also carries its current Google indexing status from the latest daily URL Inspection snapshot plus history-derived fields; those are null for pages never inspected. Inspected pages are active job pages and priority landing pages. `index_status` is `unknown` when the latest inspection returned no verdict; a failed inspection writes no row, so check `n_days_since_inspection` for pages inspection skipped. `first_observed_indexed_date` is the first snapshot that showed the page indexed, not Google's indexing date, and history starts at the first snapshot. Active unindexed pages and regressions are listed in `dim_page_indexing_exceptions`. Pages that resolve to no job keep a null `job_id` for investigation.
     config:
       group: web_engagement
     columns:
-      - name: page_id
-        data_type: string
-        description: Stable surrogate key generated from the normalized page path.
-        constraints:
-          - type: not_null
-        tests:
-          - not_null
-          - unique
-      - name: page_path
-        data_type: string
-        description: Site path with scheme, host, query string, and fragment removed and exactly one trailing slash.
-        constraints:
-          - type: not_null
-        tests:
-          - not_null
-          - unique
-      - name: page_type
-        data_type: string
-        description: Kind of page the path addresses. Legacy flat job paths are `job` pages that resolve to no job.
-        constraints:
-          - type: not_null
-        tests:
-          - not_null
-          - accepted_values:
-              arguments:
-                values:
-                  - home
-                  - job
-                  - job_index
-                  - landing_page
-                  - organization
-                  - organization_index
-                  - other
-                  - subscribe
-                  - tag
-
-  - name: dim_page_indexing
-    description: |
-      One row per inspected page with its current Google indexing status from the latest daily URL Inspection snapshot, plus history-derived fields. Inspected pages are active job pages and priority landing pages. Pages with no matching `dim_jobs` row stay, with a null `job_id`, for investigation. `index_status` is `unknown` when the latest inspection returned no verdict; a failed inspection writes no row, so check `n_days_since_inspection` for pages inspection skipped. `first_observed_indexed_date` is the first snapshot that showed the page indexed, not Google's indexing date, and history starts at the first snapshot. Exceptions query: `analyses/url_indexing_exceptions.sql`.
-    config:
-      group: web_engagement
-    columns:
-      - name: page_id
-        data_type: string
-        description: Page dimension key. Null only if the page is missing from `dim_pages`.
-        tests:
-          - not_null
-          - unique
-          - relationships:
-              arguments:
-                to: ref("dim_pages")
-                field: page_id
+    
       - name: job_id
         data_type: string
-        description: Job dimension key when the path is a current-scheme job page that resolves to a job.
+        description: Job dimension key when the path is a current-scheme job page that resolves to a job. Null for other pages and for legacy or unresolved job paths, which stay for investigation.
         tests:
           - relationships:
               arguments:
                 to: ref("dim_jobs")
                 field: job_id
-      - name: page_type
-        data_type: string
-        description: Kind of page, from `dim_pages`.
-      - name: page_path
-        data_type: string
-        description: Normalized page path.
-        tests:
-          - not_null
-          - unique
       - name: inspection_url
         data_type: string
         description: URL most recently submitted for inspection.
@@ -691,9 +631,8 @@ models:
         description: True for pages of an active job and for non-job pages such as landing pages. Job pages that are inactive or resolve to no job are not priority.
       - name: index_status
         data_type: string
-        description: Status of the latest inspection, `indexed`, `not_indexed` (explicit verdict) or `unknown` (no verdict).
+        description: Status of the latest inspection, `indexed`, `not_indexed` (explicit verdict) or `unknown` (inspected but no verdict). Null when the page has never been inspected.
         tests:
-          - not_null
           - accepted_values:
               arguments:
                 values:
@@ -763,6 +702,134 @@ models:
       - name: is_regression
         data_type: boolean
         description: True when the latest inspection says not indexed after an earlier snapshot observed the page indexed.
+
+  - name: page_id
+        data_type: string
+        description: Stable surrogate key generated from the normalized page path.
+        constraints:
+          - type: not_null
+        tests:
+          - not_null
+          - unique
+      - name: page_path
+        data_type: string
+        description: Site path with scheme, host, query string, and fragment removed and exactly one trailing slash.
+        constraints:
+          - type: not_null
+        tests:
+          - not_null
+          - unique
+      - name: page_type
+        data_type: string
+        description: Kind of page the path addresses. Legacy flat job paths are `job` pages that resolve to no job.
+        constraints:
+          - type: not_null
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values:
+                  - home
+                  - job
+                  - job_index
+                  - landing_page
+                  - organization
+                  - organization_index
+                  - other
+                  - subscribe
+                  - tag
+
+  - name: dim_page_indexing_exceptions
+    description: |
+      One row per page that needs indexing attention: priority pages (active jobs and landing pages) the latest URL Inspection explicitly reports as not indexed, and priority pages that lost indexed status after an earlier snapshot observed them indexed. Pages with a missing or failed inspection are not listed because that is not an unindexed verdict; check `n_days_since_inspection` for stale inspections. Crawl, canonical and structured-data findings explain the cause.
+    config:
+      group: web_engagement
+    columns:
+      - name: page_id
+        data_type: string
+        description: Page dimension key.
+        tests:
+          - not_null
+          - unique
+          - relationships:
+              arguments:
+                to: ref("dim_pages")
+                field: page_id
+      - name: job_id
+        data_type: string
+        description: Job dimension key when the path is a current-scheme job page that resolves to a job.
+        tests:
+          - relationships:
+              arguments:
+                to: ref("dim_jobs")
+                field: job_id
+      - name: page_type
+        data_type: string
+        description: Kind of page, from `dim_pages`.
+      - name: page_path
+        data_type: string
+        description: Normalized page path.
+        tests:
+          - not_null
+          - unique
+      - name: index_status
+        data_type: string
+        description: Status of the latest inspection. `not_indexed` for every listed row.
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values:
+                  - not_indexed
+      - name: is_active_unindexed
+        data_type: boolean
+        description: True when the latest inspection explicitly says not indexed on a priority page.
+      - name: is_regression
+        data_type: boolean
+        description: True when the latest inspection says not indexed after an earlier snapshot observed the page indexed.
+
+      - name: coverage_state
+        data_type: string
+        description: Google's coverage state from the latest inspection.
+      - name: page_fetch_state
+        data_type: string
+        description: Outcome of Google's last fetch.
+      - name: robots_txt_state
+        data_type: string
+        description: Whether robots.txt allowed crawling.
+      - name: indexing_state
+        data_type: string
+        description: Whether indexing is allowed, such as blocked by noindex.
+      - name: last_crawl_ts
+        data_type: timestamp
+        description: Time Google last crawled the page.
+      - name: google_canonical
+        data_type: string
+        description: Canonical URL Google selected.
+      - name: user_canonical
+        data_type: string
+        description: Canonical URL the page declares.
+      - name: is_canonical_mismatch
+        data_type: boolean
+        description: True when Google's canonical differs from the declared one.
+      - name: rich_results_verdict
+        data_type: string
+        description: Structured-data verdict from the latest inspection.
+      - name: rich_results_items
+        data_type: json
+        description: Native JSON of detected structured-data items and their issues.
+      - name: first_observed_indexed_date
+        data_type: date
+        description: First snapshot that observed the page indexed. An observation, not Google's exact indexing date.
+      - name: last_observed_indexed_date
+        data_type: date
+        description: Latest snapshot that observed the page indexed.
+      - name: last_inspected_date
+        data_type: date
+        description: Snapshot date of the latest inspection of this page.
+      - name: n_days_since_inspection
+        data_type: int64
+        description: Days between the newest snapshot of any page and this page's latest inspection. Above zero means the page was missed by recent runs, so its status may be outdated.
 
   - name: fct_page_indexing_daily
     description: |
@@ -1507,9 +1574,9 @@ models:
           - not_null
 
 unit_tests:
-  - name: dim_page_indexing_flags_unindexed_pages_and_regressions
+  - name: dim_pages_flags_unindexed_pages_and_regressions
     description: A page that was indexed and later is not is a regression; a never-indexed active job is unindexed but not a regression; an inactive job and a missing verdict are not exceptions; the first indexed snapshot is the observed date.
-    model: dim_page_indexing
+    model: dim_pages
     given:
       - input: ref("stg_google_search_console__url_inspections")
         rows:
@@ -1521,14 +1588,11 @@ unit_tests:
           - {page_path: /jobs/a/unknown/, snapshot_date: "2026-09-03", index_status: unknown}
           - {page_path: /jobs/a/skipped/, snapshot_date: "2026-09-01", index_status: not_indexed}
           - {page_path: /landing-pages/dbt/, snapshot_date: "2026-09-03", index_status: not_indexed}
-      - input: ref("dim_pages")
+      - input: ref("stg_google_search_console__url_impressions")
         rows:
-          - {page_id: p1, page_path: /jobs/a/regressed/, page_type: job}
-          - {page_id: p2, page_path: /jobs/a/never/, page_type: job}
-          - {page_id: p3, page_path: /jobs/a/closed/, page_type: job}
-          - {page_id: p4, page_path: /jobs/a/unknown/, page_type: job}
-          - {page_id: p5, page_path: /jobs/a/skipped/, page_type: job}
-          - {page_id: p6, page_path: /landing-pages/dbt/, page_type: landing_page}
+          - {page_path: /jobs/a/uninspected/}
+      - input: ref("stg_posthog__events")
+        rows: []
       - input: ref("dim_jobs")
         rows:
           - {job_id: j1, organization_slug: a, job_slug: regressed, is_active: true}
@@ -1538,12 +1602,29 @@ unit_tests:
           - {job_id: j5, organization_slug: a, job_slug: skipped, is_active: true}
     expect:
       rows:
-        - {page_id: p1, index_status: not_indexed, first_observed_indexed_date: "2026-09-01", last_observed_indexed_date: "2026-09-02", n_inspections: 3, n_days_since_inspection: 0, is_active_unindexed: true, is_regression: true}
-        - {page_id: p2, index_status: not_indexed, first_observed_indexed_date: null, n_inspections: 1, n_days_since_inspection: 0, is_active_unindexed: true, is_regression: false}
-        - {page_id: p3, index_status: not_indexed, is_priority_page: false, n_inspections: 1, n_days_since_inspection: 0, is_active_unindexed: false, is_regression: false}
-        - {page_id: p4, index_status: unknown, n_inspections: 1, n_days_since_inspection: 0, is_active_unindexed: false, is_regression: false}
-        - {page_id: p5, index_status: not_indexed, n_inspections: 1, n_days_since_inspection: 2, is_active_unindexed: true, is_regression: false}
-        - {page_id: p6, index_status: not_indexed, is_priority_page: true, n_inspections: 1, n_days_since_inspection: 0, is_active_unindexed: true, is_regression: false}
+        - {page_path: /jobs/a/regressed/, index_status: not_indexed, first_observed_indexed_date: "2026-09-01", last_observed_indexed_date: "2026-09-02", n_inspections: 3, n_days_since_inspection: 0, is_active_unindexed: true, is_regression: true}
+        - {page_path: /jobs/a/never/, index_status: not_indexed, first_observed_indexed_date: null, n_inspections: 1, n_days_since_inspection: 0, is_active_unindexed: true, is_regression: false}
+        - {page_path: /jobs/a/closed/, index_status: not_indexed, is_priority_page: false, n_inspections: 1, n_days_since_inspection: 0, is_active_unindexed: false, is_regression: false}
+        - {page_path: /jobs/a/unknown/, index_status: unknown, n_inspections: 1, n_days_since_inspection: 0, is_active_unindexed: false, is_regression: false}
+        - {page_path: /jobs/a/skipped/, index_status: not_indexed, n_inspections: 1, n_days_since_inspection: 2, is_active_unindexed: true, is_regression: false}
+        - {page_path: /landing-pages/dbt/, index_status: not_indexed, is_priority_page: true, n_inspections: 1, n_days_since_inspection: 0, is_active_unindexed: true, is_regression: false}
+        - {page_path: /jobs/a/uninspected/, index_status: null, n_inspections: null, is_active_unindexed: false, is_regression: false}
+
+  - name: dim_page_indexing_exceptions_lists_priority_unindexed_and_regressed_pages
+    description: Active unindexed pages and priority regressions are listed; indexed pages, inactive unindexed jobs and unknown verdicts are not.
+    model: dim_page_indexing_exceptions
+    given:
+      - input: ref("dim_pages")
+        rows:
+          - {page_path: /a/, is_priority_page: true, is_active_unindexed: true, is_regression: false}
+          - {page_path: /b/, is_priority_page: true, is_active_unindexed: true, is_regression: true}
+          - {page_path: /c/, is_priority_page: false, is_active_unindexed: false, is_regression: true}
+          - {page_path: /d/, is_priority_page: true, is_active_unindexed: false, is_regression: false}
+          - {page_path: /e/, is_priority_page: true, is_active_unindexed: false, is_regression: false, index_status: unknown}
+    expect:
+      rows:
+        - {page_path: /a/}
+        - {page_path: /b/}
 
   - name: fct_form_submissions_flags_first_email_across_forms_and_sources
     description: Full-history ranking credits one form per email, including unmatched subscribers, breaks timestamp ties by submission ID, and excludes missing or empty emails.
@@ -1606,6 +1687,8 @@ unit_tests:
         rows:
           - {page_path: "/jobs/"}
           - {page_path: "/organizations/hex/"}
+      - input: ref("dim_jobs")
+        rows: []
     expect:
       rows:
         - {page_path: "/", page_type: home}
