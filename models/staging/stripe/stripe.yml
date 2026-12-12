@@ -1,0 +1,63 @@
+version: 2
+
+sources:
+  - name: stripe
+    database: analytics-engineering-jobs
+    schema: stripe
+    loader: dlt Stripe
+    config:
+      loaded_at_field: timestamp_millis(cast(cast(_dlt_load_id as float64) * 1000 as int64))
+      freshness:
+        warn_after: {count: 12, period: hour}
+        error_after: {count: 24, period: hour}
+    tables:
+      - name: charge
+        description: Current state of every Stripe charge, replaced in full on every load.
+
+models:
+  - name: stg_stripe__charges
+    description: Stripe charges normalized to one row per charge. Amounts stay in the currency's smallest unit as Stripe reports them. Card details, billing details and IP addresses remain in the raw source.
+    columns:
+      - name: charge_id
+        description: Stable surrogate key generated from the Stripe charge identifier.
+        tests:
+          - not_null
+          - unique
+      - name: source_charge_id
+        description: Stripe charge identifier.
+        tests:
+          - not_null
+          - unique
+      - name: currency
+        description: Lowercase ISO currency code of the charge.
+        tests:
+          - not_null
+      - name: status
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values:
+                  - failed
+                  - pending
+                  - succeeded
+      - name: amount
+        description: Charge amount in the currency's smallest unit.
+        tests:
+          - not_null
+      - name: amount_refunded
+        description: Amount refunded in the currency's smallest unit.
+        tests:
+          - not_null
+      - name: is_refunded
+        tests:
+          - not_null
+      - name: is_disputed
+        tests:
+          - not_null
+      - name: created_ts
+        tests:
+          - not_null
+      - name: loaded_ts
+        tests:
+          - not_null
