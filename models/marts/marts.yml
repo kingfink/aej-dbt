@@ -614,7 +614,41 @@ models:
     config:
       group: web_engagement
     columns:
-    
+      - name: page_id
+        data_type: string
+        description: Stable surrogate key generated from the normalized page path.
+        constraints:
+          - type: not_null
+        tests:
+          - not_null
+          - unique
+      - name: page_path
+        data_type: string
+        description: Site path with scheme, host, query string, and fragment removed and exactly one trailing slash.
+        constraints:
+          - type: not_null
+        tests:
+          - not_null
+          - unique
+      - name: page_type
+        data_type: string
+        description: Kind of page the path addresses. Legacy flat job paths are `job` pages that resolve to no job.
+        constraints:
+          - type: not_null
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values:
+                  - home
+                  - job
+                  - job_index
+                  - landing_page
+                  - organization
+                  - organization_index
+                  - other
+                  - subscribe
+                  - tag
       - name: job_id
         data_type: string
         description: Job dimension key when the path is a current-scheme job page that resolves to a job. Null for other pages and for legacy or unresolved job paths, which stay for investigation.
@@ -702,42 +736,6 @@ models:
       - name: is_regression
         data_type: boolean
         description: True when the latest inspection says not indexed after an earlier snapshot observed the page indexed.
-
-  - name: page_id
-        data_type: string
-        description: Stable surrogate key generated from the normalized page path.
-        constraints:
-          - type: not_null
-        tests:
-          - not_null
-          - unique
-      - name: page_path
-        data_type: string
-        description: Site path with scheme, host, query string, and fragment removed and exactly one trailing slash.
-        constraints:
-          - type: not_null
-        tests:
-          - not_null
-          - unique
-      - name: page_type
-        data_type: string
-        description: Kind of page the path addresses. Legacy flat job paths are `job` pages that resolve to no job.
-        constraints:
-          - type: not_null
-        tests:
-          - not_null
-          - accepted_values:
-              arguments:
-                values:
-                  - home
-                  - job
-                  - job_index
-                  - landing_page
-                  - organization
-                  - organization_index
-                  - other
-                  - subscribe
-                  - tag
 
   - name: dim_page_indexing_exceptions
     description: |
