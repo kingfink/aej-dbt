@@ -163,9 +163,9 @@
 
 ## Payments modeling
 
-- Stripe is loaded by `aej-dlt` into the `stripe` dataset, where mutable objects such as `customer` and `charge` are replaced in full on every sync. Marts therefore describe current state, not history.
+- Stripe is loaded by `aej-dlt` into the `stripe` dataset, where mutable objects such as `charge` are replaced in full on every sync. Marts therefore describe current state, not history.
 - Keep amounts in the currency's smallest unit as Stripe reports them, expose them as `sum_` measures, and sum them only within one `currency`.
-- Keep card details, billing details, names, addresses and IP addresses out of staging and marts. Link customers to `dim_email_subscribers` by normalized email address with a left join.
+- Keep card details, billing details, names, addresses and IP addresses out of staging and marts. Customers are not modeled while the `stripe.customer` table is not loaded (dlt creates tables and columns only when data exists); when they are, link them to `dim_email_subscribers` by normalized email address with a left join.
 - Never post amounts or other payment details in issues or pull requests.
 
 ## Documentation and validation

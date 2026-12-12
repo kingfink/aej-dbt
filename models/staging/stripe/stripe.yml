@@ -11,41 +11,10 @@ sources:
         warn_after: {count: 12, period: hour}
         error_after: {count: 24, period: hour}
     tables:
-      - name: customer
-        description: Current state of every Stripe customer, replaced in full on every load.
       - name: charge
         description: Current state of every Stripe charge, replaced in full on every load.
 
 models:
-  - name: stg_stripe__customers
-    description: Stripe customers normalized to one row per customer. Only the email address and account-level attributes are kept; names, addresses, phone numbers and payment methods remain in the raw source.
-    columns:
-      - name: customer_id
-        description: Stable surrogate key generated from the Stripe customer identifier.
-        tests:
-          - not_null
-          - unique
-      - name: source_customer_id
-        description: Stripe customer identifier.
-        tests:
-          - not_null
-          - unique
-      - name: email_address
-        description: Lowercased and trimmed customer email address. Null when the customer has none.
-        tests:
-          - is_normalized_email_address
-      - name: currency
-        description: Lowercase ISO currency code of the customer's default currency, when set.
-      - name: is_delinquent
-        tests:
-          - not_null
-      - name: created_ts
-        tests:
-          - not_null
-      - name: loaded_ts
-        tests:
-          - not_null
-
   - name: stg_stripe__charges
     description: Stripe charges normalized to one row per charge. Amounts stay in the currency's smallest unit as Stripe reports them. Card details, billing details and IP addresses remain in the raw source.
     columns:
@@ -59,13 +28,6 @@ models:
         tests:
           - not_null
           - unique
-      - name: customer_id
-        description: Customer key generated the same way as `stg_stripe__customers.customer_id`. Null for charges without a customer.
-        tests:
-          - relationships:
-              arguments:
-                to: ref("stg_stripe__customers")
-                field: customer_id
       - name: currency
         description: Lowercase ISO currency code of the charge.
         tests:

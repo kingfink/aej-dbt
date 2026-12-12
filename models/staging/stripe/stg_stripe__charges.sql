@@ -1,11 +1,6 @@
 select
     {{ dbt_utils.generate_surrogate_key(["'stripe'", "id"]) }} as charge_id,
     id as source_charge_id,
-    if(
-        customer is null,
-        null,
-        {{ dbt_utils.generate_surrogate_key(["'stripe'", "customer"]) }}
-    ) as customer_id,
     lower(currency) as currency,
     status,
     amount,
