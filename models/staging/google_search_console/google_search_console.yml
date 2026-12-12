@@ -19,7 +19,90 @@ sources:
             warn_after: {count: 48, period: hour}
             error_after: {count: 96, period: hour}
 
+  - name: google_search_console_url_inspection
+    database: analytics-engineering-jobs
+    schema: google_search_console
+    loader: aej-dlt daily URL Inspection snapshots
+    description: |
+      Daily Google URL Inspection snapshots for active job pages and priority landing pages, loaded by `aej-dlt` (`sync_daily`) from the reusable `google_search_console` dlt source. Extraction and scheduling live upstream.
+    tables:
+      - name: url_inspections
+        description: |
+          One row per property, inspected URL and UTC snapshot date. Search Console exposes no past inspections, so history starts at the first run. A failed inspection writes no row, so a missing row means unknown, never unindexed; only an explicit non-PASS `index_verdict` is an unindexed verdict.
+        config:
+          loaded_at_field: timestamp_seconds(cast(cast(_dlt_load_id as float64) as int64))
+          freshness:
+            warn_after: {count: 36, period: hour}
+            error_after: {count: 72, period: hour}
+
 models:
+  - name: stg_google_search_console__url_inspections
+    description: |
+      One row per normalized page path and snapshot date from the daily URL Inspection snapshots. URLs are normalized with the shared `normalize_page_path` macro, so they join `dim_pages` like the performance export. Only successful inspections have rows; days without a row are unknown, not unindexed.
+    config:
+      event_time: snapshot_date
+    columns:
+      - name: url_inspection_id
+        description: Stable surrogate key generated from the page path and snapshot date.
+        tests:
+          - not_null
+          - unique
+      - name: snapshot_date
+        description: UTC date the URL was inspected on.
+        tests:
+          - not_null
+      - name: inspected_ts
+        description: Actual time of the inspection.
+        tests:
+          - not_null
+      - name: page_path
+        description: Normalized site path of the inspected URL.
+        tests:
+          - not_null
+      - name: organization_slug
+        description: Organization slug parsed from organization and current-scheme job paths.
+      - name: job_slug
+        description: Job slug, set only under the current `/jobs/{organization}/{job}/` scheme.
+      - name: inspection_url
+        description: URL as submitted for inspection.
+      - name: index_status
+        description: |
+          `indexed` for verdict PASS; `not_indexed` for an explicit FAIL, NEUTRAL or PARTIAL verdict; `unknown` when the verdict is missing or unspecified.
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values:
+                  - indexed
+                  - not_indexed
+                  - unknown
+      - name: index_verdict
+        description: Google's index status verdict, uppercased.
+      - name: coverage_state
+        description: Google's human-readable coverage state, such as why a page is excluded.
+      - name: robots_txt_state
+        description: Whether robots.txt allowed crawling.
+      - name: indexing_state
+        description: Whether indexing is allowed, such as blocked by a noindex tag.
+      - name: page_fetch_state
+        description: Outcome of Google's last fetch.
+      - name: last_crawl_ts
+        description: Time Google last crawled the page, null if never crawled.
+      - name: google_canonical
+        description: Canonical URL Google selected.
+      - name: user_canonical
+        description: Canonical URL the page declares.
+      - name: is_canonical_mismatch
+        description: True when Google chose a different canonical than the page declares. Null when either is missing.
+      - name: crawled_as
+        description: Googlebot type that crawled the page.
+      - name: rich_results_verdict
+        description: Structured-data verdict, uppercased; null when the page has no detected rich results.
+      - name: rich_results_items
+        description: Native JSON of detected structured-data items and their issues.
+      - name: loaded_ts
+        description: Time dlt loaded the row.
+
   - name: stg_google_search_console__url_impressions
     description: |
       Search Console URL-level performance aggregated to one row per date, page path, query, country, search type, device, and search appearance. Query strings, fragments, scheme, and host are stripped so tracking parameters and the `www` host collapse onto the canonical site path, and a trailing slash is enforced to match the site's own URLs. Google emits several rows per key, because anonymized-query volume arrives split into separate buckets, so metrics are summed rather than passed through one for one.
@@ -168,3 +251,18 @@ unit_tests:
         - {page_path: "/jobs/airbnb-senior-analytics-engineer/", organization_slug: null, job_slug: null, n_impressions: 1, n_clicks: 0, sum_position: 7}
         - {page_path: "/landing-pages/dbt/", organization_slug: null, job_slug: null, n_impressions: 1, n_clicks: 0, sum_position: 8}
         - {page_path: "/", organization_slug: null, job_slug: null, n_impressions: 1, n_clicks: 0, sum_position: 9}
+  - name: stg_google_search_console__url_inspections_maps_verdicts_and_dedupes
+    description: Verdicts map to indexed, not_indexed and unknown (missing verdict is never not_indexed), URL variants of a page collapse to the latest inspection of the day, and a canonical mismatch is flagged.
+    model: stg_google_search_console__url_inspections
+    given:
+      - input: source("google_search_console_url_inspection", "url_inspections")
+        rows:
+          - {inspection_url: "https://analyticsengineeringjobs.com/jobs/zocdoc/staff/", snapshot_date: "2026-09-01", inspected_at: "2026-09-01 06:30:00", index_verdict: PASS, coverage_state: null, robots_txt_state: null, indexing_state: null, page_fetch_state: null, last_crawl_time: null, crawled_as: null, rich_results_verdict: null, rich_results_items: null, google_canonical: "https://analyticsengineeringjobs.com/jobs/zocdoc/staff/", user_canonical: "https://analyticsengineeringjobs.com/jobs/zocdoc/staff/", _dlt_load_id: "1788244200.1"}
+          - {inspection_url: "https://analyticsengineeringjobs.com/jobs/zocdoc/staff", snapshot_date: "2026-09-01", inspected_at: "2026-09-01 06:00:00", index_verdict: FAIL, _dlt_load_id: "1788244200.1"}
+          - {inspection_url: "https://analyticsengineeringjobs.com/landing-pages/dbt/", snapshot_date: "2026-09-01", inspected_at: "2026-09-01 06:31:00", index_verdict: NEUTRAL, google_canonical: "https://analyticsengineeringjobs.com/other/", user_canonical: "https://analyticsengineeringjobs.com/landing-pages/dbt/", _dlt_load_id: "1788244200.1"}
+          - {inspection_url: "https://analyticsengineeringjobs.com/", snapshot_date: "2026-09-01", inspected_at: "2026-09-01 06:32:00", index_verdict: VERDICT_UNSPECIFIED, _dlt_load_id: "1788244200.1"}
+    expect:
+      rows:
+        - {page_path: /jobs/zocdoc/staff/, organization_slug: zocdoc, job_slug: staff, index_status: indexed, is_canonical_mismatch: false}
+        - {page_path: /landing-pages/dbt/, index_status: not_indexed, is_canonical_mismatch: true}
+        - {page_path: /, index_status: unknown, is_canonical_mismatch: null}
