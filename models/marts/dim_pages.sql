@@ -52,7 +52,9 @@ with
             j.job_id,
             p.page_type,
             p.page_path,
-            coalesce(j.is_active, p.page_type != "job") as is_active_job_or_landing_page,
+            coalesce(
+                j.is_active, p.page_type != "job"
+            ) as is_active_job_or_landing_page,
             l.index_status,
             l.coverage_state,
             l.robots_txt_state,
