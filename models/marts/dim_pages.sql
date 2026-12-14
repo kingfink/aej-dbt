@@ -27,7 +27,6 @@ with
         select
             page_path,
             count(*) as n_inspections,
-            min(snapshot_date) as first_inspected_date,
             min(
                 if(index_status = "indexed", snapshot_date, null)
             ) as first_observed_indexed_date,
@@ -53,10 +52,8 @@ with
             j.job_id,
             p.page_type,
             p.page_path,
-            coalesce(j.is_active, p.page_type != "job") as is_priority_page,
-            l.inspection_url,
+            coalesce(j.is_active, p.page_type != "job") as is_active_job_or_landing_page,
             l.index_status,
-            l.index_verdict,
             l.coverage_state,
             l.robots_txt_state,
             l.indexing_state,
@@ -65,16 +62,13 @@ with
             l.google_canonical,
             l.user_canonical,
             l.is_canonical_mismatch,
-            l.crawled_as,
             l.rich_results_verdict,
             l.rich_results_items,
             l.snapshot_date as last_inspected_date,
-            l.inspected_ts as last_inspected_ts,
             date_diff(
                 l.latest_snapshot_date, l.snapshot_date, day
             ) as n_days_since_inspection,
             h.n_inspections,
-            h.first_inspected_date,
             h.first_observed_indexed_date,
             h.last_observed_indexed_date
         from pages as p
@@ -89,7 +83,7 @@ with
 select
     *,
     coalesce(
-        index_status = "not_indexed" and is_priority_page, false
+        index_status = "not_indexed" and is_active_job_or_landing_page, false
     ) as is_active_unindexed,
     coalesce(
         index_status = "not_indexed" and first_observed_indexed_date is not null, false

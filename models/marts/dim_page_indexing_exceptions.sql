@@ -21,4 +21,4 @@ select
     last_inspected_date,
     n_days_since_inspection
 from {{ ref("dim_pages") }}
-where is_active_unindexed or (is_regression and is_priority_page)
+where is_active_unindexed or (is_regression and is_active_job_or_landing_page)
