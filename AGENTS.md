@@ -161,6 +161,13 @@
 - Collapse the export's Google Jobs appearance flags into one `search_appearance` categorical in staging. Google only sets them when a page qualified for the jobs experience, so they are the export's evidence that `JobPosting` markup is being parsed. The flags are mutually exclusive today; a source data test fails if Google ever sets both, since the categorical would then hide one.
 - Do not populate `validThrough` in site structured data just to fill the field. Google requires it only when a posting has a known expiration date, and deactivating a posting is already a documented way to expire a listing.
 
+## Payments modeling
+
+- Stripe is loaded by `aej-dlt` into the `stripe` dataset, where mutable objects such as `charge` are replaced in full on every sync. Marts therefore describe current state, not history.
+- Keep amounts in the currency's smallest unit as Stripe reports them, expose them as `sum_` measures, and sum them only within one `currency`.
+- Keep card details, billing details, names, addresses and IP addresses out of staging and marts. Customers are not modeled while the `stripe.customer` table is not loaded (dlt creates tables and columns only when data exists); when they are, link them to `dim_email_subscribers` by normalized email address with a left join.
+- Never post amounts or other payment details in issues or pull requests.
+
 ## Documentation and validation
 
 - Update model YAML whenever columns or semantics change.
