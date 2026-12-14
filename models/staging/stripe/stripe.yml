@@ -16,7 +16,7 @@ sources:
 
 models:
   - name: stg_stripe__charges
-    description: Stripe charges normalized to one row per charge. Amounts stay in the currency's smallest unit as Stripe reports them. Card details, billing details and IP addresses remain in the raw source.
+    description: Stripe charges normalized to one row per charge. Amounts stay in the currency's smallest unit as Stripe reports them. Card details, other billing details and IP addresses remain in the raw source.
     columns:
       - name: charge_id
         description: Stable surrogate key generated from the Stripe charge identifier.
@@ -41,6 +41,10 @@ models:
                   - failed
                   - pending
                   - succeeded
+      - name: email_address
+        description: Normalized email address from the charge's billing details or receipt email, when Stripe recorded one. Null when neither raw column exists or has a value.
+        tests:
+          - is_normalized_email_address
       - name: amount
         description: Charge amount in the currency's smallest unit.
         tests:

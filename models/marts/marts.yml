@@ -1327,7 +1327,7 @@ models:
 
   - name: fct_stripe_charges
     description: |
-      One row per Stripe charge, reflecting its current state; the source reloads charges in full on every sync. Measures are in the currency's smallest unit as Stripe reports it, so sum them only within one `currency`. Card details, billing details and IP addresses are deliberately not modeled.
+      One row per Stripe charge, reflecting its current state; the source reloads charges in full on every sync. Amounts are in the currency's smallest unit as Stripe reports it, so sum them only within one `currency`. Only the email address is taken from billing details; card details, other billing details and IP addresses are deliberately not modeled.
     config:
       group: payments
     columns:
@@ -1367,21 +1367,17 @@ models:
                   - failed
                   - pending
                   - succeeded
-      - name: n_charges
-        data_type: int64
-        description: Count of charges, always 1 at this grain.
-        constraints:
-          - type: not_null
-        tests:
-          - not_null
-      - name: sum_amount
+      - name: email_address
+        data_type: string
+        description: Normalized email address from the charge's billing details or receipt email, when Stripe recorded one. Null otherwise.
+      - name: amount
         data_type: int64
         description: Charge amount in the currency's smallest unit.
         constraints:
           - type: not_null
         tests:
           - not_null
-      - name: sum_amount_refunded
+      - name: amount_refunded
         data_type: int64
         description: Amount refunded in the currency's smallest unit.
         constraints:
